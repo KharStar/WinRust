@@ -61,7 +61,7 @@ impl Ui {
     }
     unsafe fn text_in(&self, s: &str, b: Box4, size: f32, weight: i32, color: u32, flags: u32, face: &str) {
         let mut r = RECT { left: self.px(b[0]), top: self.px(b[1]), right: self.px(b[2]), bottom: self.px(b[3]) };
-        if winrust_common::icons::draw_glyph(self.dc, s, r, color, flags, self.px(size)) {
+        if unsafe { winrust_common::icons::draw_glyph(self.dc, s, r, color, flags, self.px(size)) } {
             return;
         }
         let f = self.font(size, weight, face);

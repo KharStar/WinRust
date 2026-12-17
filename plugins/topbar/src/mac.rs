@@ -984,7 +984,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     // by its ink, not its cell: the speaker starts where the layout says and stands level with its neighbours
     let vx = tb.left + st.vol - vink[0];
     let vr = RECT { left: vx, top: mid - sc(12), right: vx + sc(24), bottom: mid + sc(12) };
-    winrust_common::icons::try_draw_glyph(dc, vg, vr, if muted { BAD } else { ink }, DT_LEFT);
+    unsafe { winrust_common::icons::try_draw_glyph(dc, vg, vr, if muted { BAD } else { ink }, DT_LEFT); }
     let (pct, ac) = BAT.get();
     if pct >= 0 {
         // the battery: a rounded outline, the charge as a fill, the percentage beside it

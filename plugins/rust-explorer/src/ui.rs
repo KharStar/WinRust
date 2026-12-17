@@ -952,7 +952,7 @@ pub(crate) unsafe fn fill(dc: HDC, r: RECT, c: u32, rad: i32) {
 }
 
 pub(crate) unsafe fn text(dc: HDC, s: &str, mut r: RECT, c: u32, flags: u32) {
-    if winrust_common::icons::try_draw_glyph(dc, s, r, c, flags) {
+    if unsafe { winrust_common::icons::try_draw_glyph(dc, s, r, c, flags) } {
         return;
     }
     SetTextColor(dc, c);

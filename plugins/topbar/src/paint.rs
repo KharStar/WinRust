@@ -93,7 +93,7 @@ pub(super) unsafe fn bolt(dc: HDC, r: RECT) {
 }
 
 pub(super) unsafe fn text(dc: HDC, s: &str, mut r: RECT, c: u32, flags: u32) {
-    if winrust_common::icons::try_draw_glyph(dc, s, r, c, flags) {
+    if unsafe { winrust_common::icons::try_draw_glyph(dc, s, r, c, flags) } {
         return;
     }
     SetTextColor(dc, c);

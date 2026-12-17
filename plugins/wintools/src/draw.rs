@@ -78,7 +78,7 @@ pub fn width(dc: HDC, s: &str, f: &Font) -> i32 {
 /// One icon-font glyph centred in `r`.
 pub fn glyph(dc: HDC, g: &str, r: RECT, colour: u32, pt: i32) {
     let fpx = (px(pt) as f32 * 4.0 / 3.0).round() as i32;
-    if winrust_common::icons::draw_glyph(dc, g, r, colour, DT_CENTER | DT_VCENTER, fpx) {
+    if unsafe { winrust_common::icons::draw_glyph(dc, g, r, colour, DT_CENTER | DT_VCENTER, fpx) } {
         return;
     }
     text(dc, g, r, colour, &Font::new(ICONS, pt, 400), DT_CENTER | DT_VCENTER | DT_SINGLELINE);

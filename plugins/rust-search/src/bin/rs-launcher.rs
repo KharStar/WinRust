@@ -2006,7 +2006,7 @@ unsafe fn round_rect(g: *mut GpGraphics, x: f32, y: f32, w: f32, h: f32, r: f32,
 unsafe fn text(dc: HDC, font: isize, c: Rgb, mut r: RECT, s: &str, flags: u32) {
     let w: Vec<u16> = s.encode_utf16().collect();
     let old = SelectObject(dc, font as _);
-    if winrust_common::icons::try_draw_glyph(dc, s, r, rgb(c), flags) {
+    if unsafe { winrust_common::icons::try_draw_glyph(dc, s, r, rgb(c), flags) } {
         SelectObject(dc, old);
         return;
     }
