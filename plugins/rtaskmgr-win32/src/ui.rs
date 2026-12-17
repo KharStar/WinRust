@@ -226,7 +226,9 @@ impl<'a> G<'a> {
         let w: Vec<u16> = s.encode_utf16().collect();
         unsafe {
             let old = SelectObject(self.dc, self.fonts.get(f) as HGDIOBJ);
-            if winrust_common::icons::try_draw_glyph(self.dc, s, r.rc(), c.c(), flags) {
+            let wr = r.rc();
+            let wr = windows_sys::Win32::Foundation::RECT { left: wr.left, top: wr.top, right: wr.right, bottom: wr.bottom };
+            if winrust_common::icons::try_draw_glyph(self.dc as _, s, wr, c.c(), flags) {
                 SelectObject(self.dc, old);
                 return;
             }
