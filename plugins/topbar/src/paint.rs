@@ -54,42 +54,23 @@ pub(super) unsafe fn fill(dc: HDC, r: RECT, c: u32, rad: i32) {
 }
 
 /// Bars lit at time `ms` while charging: 0, 1 … 4, over again.
-pub(super) fn charge_bars(ms: u64) -> i32 {
-    (ms / CHARGE_STEP_MS % (CHARGE_BARS as u64 + 1)) as i32
-}
-
-/// The inside of the battery outlined by `b`: the level; while charging bars that fill up one by one, as on an old Nokia;
-/// full and still plugged in, the level with a bolt.
-pub(super) unsafe fn battery_level(dc: HDC, b: RECT, pct: i32, ac: bool, col: u32) {
-    let (left, top, bottom, w) = (b.left + sc(2), b.top + sc(2), b.bottom - sc(2), b.right - b.left - sc(4));
-    if ac && pct < 100 {
-        let gap = sc(1).max(1);
-        for k in 0..charge_bars(now_ms()) {
-            let (l, r) = (left + (w + gap) * k / CHARGE_BARS, left + (w + gap) * (k + 1) / CHARGE_BARS - gap);
-            fill(dc, RECT { left: l, top, right: r, bottom }, col, sc(1));
-        }
+/// The battery in the new icon family: outline and level, with a bolt while charging.
+pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, col: u32, back: u32) {
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    if w < 4 || h < 4 {
         return;
     }
-    fill(dc, RECT { left, top, right: left + (w * pct / 100).max(sc(1)), bottom }, col, sc(2));
+    winrust_common::icons::draw_stretch(dc, winrust_common::icons::Icon::BatteryEmpty, r.left, r.top, w, h, col);
+    let left = r.left + (w as f32 * 3.2 / 24.0) as i32;
+    let right = r.left + (w as f32 * 18.0 / 24.0) as i32;
+    let top = r.top + (h as f32 * 8.8 / 24.0) as i32;
+    let bottom = r.top + (h as f32 * 15.2 / 24.0) as i32;
+    let level = (((right - left) as f32) * pct.clamp(0, 100) as f32 / 100.0).max(1.0) as i32;
+    fill(dc, RECT { left, top, right: (left + level).min(right), bottom }, col, ((bottom - top) / 3).max(1));
     if ac {
-        bolt(dc, RECT { top: b.top - sc(4), bottom: b.bottom + sc(4), ..b });
+        let d = ((h as f32) * 0.62).max(6.0) as i32;
+        winrust_common::icons::draw(dc, winrust_common::icons::Icon::Bolt, r.left + (w - d) / 2, r.top + (h - d) / 2, d, back);
     }
-}
-
-/// A solid charging bolt filling the height of `r`, centred; its border in the bar colour keeps it readable on the green fill.
-pub(super) unsafe fn bolt(dc: HDC, r: RECT) {
-    use windows_sys::Win32::Graphics::Gdi as g;
-    let (h, cx) = (r.bottom - r.top, (r.left + r.right) / 2);
-    let w = h * 2 / 3;
-    // corners in tenths of the bolt's box
-    let pts = [(6, 0), (0, 6), (4, 6), (3, 10), (10, 4), (6, 4), (8, 0)].map(|(x, y)| POINT { x: cx - w / 2 + w * x / 10, y: r.top + h * y / 10 });
-    let (pen, brush) = (g::CreatePen(g::PS_SOLID, sc(1).max(1), pal().bg), g::CreateSolidBrush(pal().text));
-    let (op, ob) = (g::SelectObject(dc as _, pen), g::SelectObject(dc as _, brush));
-    g::Polygon(dc as _, pts.as_ptr() as _, pts.len() as i32);
-    g::SelectObject(dc as _, op);
-    g::SelectObject(dc as _, ob);
-    g::DeleteObject(pen);
-    g::DeleteObject(brush);
 }
 
 pub(super) unsafe fn text(dc: HDC, s: &str, mut r: RECT, c: u32, flags: u32) {
@@ -299,12 +280,9 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let (pct, ac) = BAT.get();
     if pct >= 0 {
         let col = if ac { GOOD } else if pct <= 15 { BAD } else { pal().text };
-        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(11));
+        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(15));
         let (bx, by) = (cx - bw / 2 - sc(1), y1 + sc(SYS_VOL));
-        fill(dc, RECT { left: bx, top: by, right: bx + bw, bottom: by + bh }, col, sc(4));
-        fill(dc, RECT { left: bx + sc(1), top: by + sc(1), right: bx + bw - sc(1), bottom: by + bh - sc(1) }, mix(pal().bg, pal().hover, tg), sc(3));
-        battery_level(dc, RECT { left: bx, top: by, right: bx + bw, bottom: by + bh }, pct, ac, col);
-        fill(dc, RECT { left: bx + bw + sc(1), top: by + sc(3), right: bx + bw + sc(3), bottom: by + bh - sc(3) }, col, sc(1));
+        battery_glyph(dc, RECT { left: bx, top: by, right: bx + bw, bottom: by + bh }, pct, ac, col, mix(pal().bg, pal().hover, tg));
         SelectObject(dc, f_small);
         text(dc, &format!("{pct}%"), cell(y1 + sc(SYS_VOL + SYS_BAT_W + 8), sc(18)), pal().text, DT_CENTER);
     }
@@ -666,12 +644,9 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     if pct >= 0 {
         let x = xv + sc(SYS_VOL);
         let col = if ac { GOOD } else if pct <= 15 { BAD } else { pal().text };
-        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(11));
+        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(15));
         let by = mid - bh / 2;
-        fill(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, col, sc(4)); // outline
-        fill(dc, RECT { left: x + sc(1), top: by + sc(1), right: x + bw - sc(1), bottom: by + bh - sc(1) }, mix(pal().bg, pal().hover, tg), sc(3));
-        battery_level(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, pct, ac, col);
-        fill(dc, RECT { left: x + bw + sc(1), top: by + sc(3), right: x + bw + sc(3), bottom: by + bh - sc(3) }, col, sc(1)); // terminal nub
+        battery_glyph(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, pct, ac, col, mix(pal().bg, pal().hover, tg));
         SelectObject(dc, f_txt);
         text(dc, &format!("{pct}%"), cell(x + bw + sc(8), sc(SYS_BAT_PCT)), pal().text, DT_LEFT);
     }

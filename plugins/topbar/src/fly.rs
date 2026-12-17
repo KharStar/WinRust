@@ -1344,10 +1344,10 @@ unsafe fn mac_quick(dc: HDC, w: i32, h: i32, hot: &dyn Fn(Act) -> bool, [f_txt, 
     if pct >= 0 {
         let pill = r(QM, h - QM - 36, QM + 94, h - QM);
         wash(dc, pill, 0.09, sc(18));
-        SelectObject(dc, f_glyph);
-        text(dc, if ac { "\u{E83E}" } else { "\u{E83F}" }, r(QM + 10, h - QM - 36, QM + 38, h - QM), if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, DT_CENTER);
+        let bmid = h - QM - 18;
+        battery_glyph(dc, r(QM + 10, bmid - 8, QM + 40, bmid + 8), pct, ac, if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, pal().bg);
         SelectObject(dc, f_semi);
-        text(dc, &format!("{pct}%"), r(QM + 44, h - QM - 36, QM + 90, h - QM), pal().text, DT_LEFT);
+        text(dc, &format!("{pct}%"), r(QM + 46, h - QM - 36, QM + 90, h - QM), pal().text, DT_LEFT);
     }
     if let Some(gear) = at(Act::Settings("ms-settings:")) {
         wash(dc, gear, if hot(Act::Settings("ms-settings:")) { 0.18 } else { 0.09 }, sc(18));

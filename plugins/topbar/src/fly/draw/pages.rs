@@ -130,10 +130,10 @@ pub(super) unsafe fn paint_quick(dc: HDC, k: Kind, w: i32, h: i32, f_txt: HFONT,
         if pct >= 0 {
             let pill = r(16, h - 48, 102, h - 12);
             panel(dc, pill, card, edge(card), sc(36));
-            SelectObject(dc, f_glyph);
-            text(dc, if ac { "\u{E83E}" } else { "\u{E83F}" }, r(26, h - 48, 50, h - 12), if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, DT_CENTER);
+            let bmid = h - 30;
+            battery_glyph(dc, r(26, bmid - 8, 52, bmid + 8), pct, ac, if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, card);
             SelectObject(dc, f_semi);
-            text(dc, &format!("{pct}%"), r(54, h - 48, 98, h - 12), pal().text, DT_LEFT);
+            text(dc, &format!("{pct}%"), r(58, h - 48, 98, h - 12), pal().text, DT_LEFT);
         }
         let gear = r(w - 54, h - 50, w - 14, h - 10);
         let hg = over == Some(Act::Settings("ms-settings:"));

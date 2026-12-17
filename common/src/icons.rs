@@ -39,7 +39,7 @@ const PIXEL_FORMAT_32BPP_PARGB: i32 = 0x000E_200B;
 const CACHE_LIMIT: usize = 768;
 
 thread_local! {
-    static CACHE: RefCell<HashMap<(Icon, u16, u32), HBITMAP>> = RefCell::new(HashMap::new());
+    static CACHE: RefCell<HashMap<(Icon, u16, u16, u32), HBITMAP>> = RefCell::new(HashMap::new());
     static SCRATCH: Cell<HDC> = const { Cell::new(std::ptr::null_mut()) };
 }
 
@@ -60,10 +60,11 @@ unsafe extern "system" {
 ///
 /// # Safety
 /// `bits` must point to `px * px` writable u32 pixels.
-unsafe fn render_into(icon: Icon, px: i32, color: u32, bits: *mut u32) -> bool {
-    let px = px.clamp(4, 256);
+unsafe fn render_into_sized(icon: Icon, w: i32, h: i32, color: u32, bits: *mut u32) -> bool {
+    let w = w.clamp(4, 256);
+    let h = h.clamp(4, 256);
     let mut bmp: *mut windows_sys::Win32::Graphics::GdiPlus::GpBitmap = std::ptr::null_mut();
-    if GdipCreateBitmapFromScan0(px, px, px * 4, PIXEL_FORMAT_32BPP_PARGB, bits as *mut u8, &mut bmp) != 0 || bmp.is_null() {
+    if GdipCreateBitmapFromScan0(w, h, w * 4, PIXEL_FORMAT_32BPP_PARGB, bits as *mut u8, &mut bmp) != 0 || bmp.is_null() {
         return false;
     }
     let mut g: *mut GpGraphics = std::ptr::null_mut();
@@ -75,11 +76,11 @@ unsafe fn render_into(icon: Icon, px: i32, color: u32, bits: *mut u32) -> bool {
     GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
     let rgb = (color & 255) << 16 | (color & 0xFF00) | (color >> 16 & 255);
     let argb = 0xFF00_0000 | rgb;
-    let scale = px as f32 / 24.0;
+    let (sx, sy) = (w as f32 / 24.0, h as f32 / 24.0);
     let mut brush: *mut GpSolidFill = std::ptr::null_mut();
     let mut pen: *mut GpPen = std::ptr::null_mut();
     GdipCreateSolidFill(argb, &mut brush);
-    GdipCreatePen1(argb, STROKE * scale, UnitPixel, &mut pen);
+    GdipCreatePen1(argb, STROKE * ((sx + sy) * 0.5), UnitPixel, &mut pen);
     GdipSetPenStartCap(pen, LineCapRound);
     GdipSetPenEndCap(pen, LineCapRound);
     GdipSetPenLineJoin(pen, LineJoinRound);
@@ -93,16 +94,16 @@ unsafe fn render_into(icon: Icon, px: i32, color: u32, bits: *mut u32) -> bool {
         for cmd in *cmds {
             match *cmd {
                 Cmd::M(x, y) => {
-                    GdipAddPathLine(path, x * scale, y * scale, x * scale, y * scale);
+                    GdipAddPathLine(path, x * sx, y * sy, x * sx, y * sy);
                     cur = (x, y);
                     open = true;
                 }
                 Cmd::L(x, y) if open => {
-                    GdipAddPathLine(path, cur.0 * scale, cur.1 * scale, x * scale, y * scale);
+                    GdipAddPathLine(path, cur.0 * sx, cur.1 * sy, x * sx, y * sy);
                     cur = (x, y);
                 }
                 Cmd::C(a, b, c, d, e, f) if open => {
-                    GdipAddPathBezier(path, cur.0 * scale, cur.1 * scale, a * scale, b * scale, c * scale, d * scale, e * scale, f * scale);
+                    GdipAddPathBezier(path, cur.0 * sx, cur.1 * sy, a * sx, b * sy, c * sx, d * sy, e * sx, f * sy);
                     cur = (e, f);
                 }
                 Cmd::Z => {
@@ -130,14 +131,19 @@ unsafe fn render_into(icon: Icon, px: i32, color: u32, bits: *mut u32) -> bool {
     true
 }
 
-unsafe fn bitmap(icon: Icon, px: i32, color: u32) -> Option<HBITMAP> {
+unsafe fn render_into(icon: Icon, px: i32, color: u32, bits: *mut u32) -> bool {
+    render_into_sized(icon, px, px, color, bits)
+}
+
+unsafe fn bitmap(icon: Icon, w: i32, h: i32, color: u32) -> Option<HBITMAP> {
     start_gdiplus();
-    let px = px.clamp(4, 256);
+    let w = w.clamp(4, 256);
+    let h = h.clamp(4, 256);
     let mut bi: BITMAPINFO = std::mem::zeroed();
     bi.bmiHeader = BITMAPINFOHEADER {
         biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-        biWidth: px,
-        biHeight: -px,
+        biWidth: w,
+        biHeight: -h,
         biPlanes: 1,
         biBitCount: 32,
         biCompression: 0,
@@ -148,29 +154,30 @@ unsafe fn bitmap(icon: Icon, px: i32, color: u32) -> Option<HBITMAP> {
     if hbmp.is_null() || bits.is_null() {
         return None;
     }
-    if !render_into(icon, px, color, bits as *mut u32) {
+    if !render_into_sized(icon, w, h, color, bits as *mut u32) {
         DeleteObject(hbmp as HGDIOBJ);
         return None;
     }
     Some(hbmp)
 }
 
-unsafe fn cached(icon: Icon, px: i32, color: u32) -> Option<HBITMAP> {
-    let px = px.clamp(4, 256);
-    let key = (icon, px as u16, color & 0x00FF_FFFF);
+unsafe fn cached(icon: Icon, w: i32, h: i32, color: u32) -> Option<HBITMAP> {
+    let w = w.clamp(4, 256);
+    let h = h.clamp(4, 256);
+    let key = (icon, w as u16, h as u16, color & 0x00FF_FFFF);
     if let Some(h) = CACHE.with_borrow(|c| c.get(&key).copied()) {
         return Some(h);
     }
-    let h = bitmap(icon, px, color)?;
+    let hbmp = bitmap(icon, w, h, color)?;
     CACHE.with_borrow_mut(|c| {
         if c.len() >= CACHE_LIMIT {
             for (_, old) in c.drain() {
                 DeleteObject(old as HGDIOBJ);
             }
         }
-        c.insert(key, h);
+        c.insert(key, hbmp);
     });
-    Some(h)
+    Some(hbmp)
 }
 
 /// Draws `icon` at (`x`, `y`) with side `px`, tinted in `color` (COLORREF: 0x00BBGGRR).
@@ -179,8 +186,17 @@ unsafe fn cached(icon: Icon, px: i32, color: u32) -> Option<HBITMAP> {
 /// # Safety
 /// `dc` must be a valid device context.
 pub unsafe fn draw(dc: HDC, icon: Icon, x: i32, y: i32, px: i32, color: u32) -> bool {
-    let px = px.clamp(4, 256);
-    let Some(hbmp) = cached(icon, px, color) else { return false };
+    draw_stretch(dc, icon, x, y, px, px, color)
+}
+
+/// Draws `icon` stretched into a `w` by `h` box; used for wide symbols such as the battery.
+///
+/// # Safety
+/// `dc` must be a valid device context.
+pub unsafe fn draw_stretch(dc: HDC, icon: Icon, x: i32, y: i32, w: i32, h: i32, color: u32) -> bool {
+    let w = w.clamp(4, 256);
+    let h = h.clamp(4, 256);
+    let Some(hbmp) = cached(icon, w, h, color) else { return false };
     let mem = SCRATCH.with(|s| {
         let mut d = s.get();
         if d.is_null() {
@@ -194,7 +210,7 @@ pub unsafe fn draw(dc: HDC, icon: Icon, x: i32, y: i32, px: i32, color: u32) -> 
     }
     let old = SelectObject(mem, hbmp as HGDIOBJ);
     let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
-    let ok = AlphaBlend(dc, x, y, px, px, mem, 0, 0, px, px, blend) != 0;
+    let ok = AlphaBlend(dc, x, y, w, h, mem, 0, 0, w, h, blend) != 0;
     SelectObject(mem, old);
     ok
 }

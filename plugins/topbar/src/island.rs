@@ -796,8 +796,8 @@ unsafe fn battery(dc: HDC, r: RECT, pct: i32, ac: bool, glyph_c: u32, text_c: u3
     SelectObject(dc, fonts.small);
     let pr = RECT { left: r.right - sc(40), ..r };
     text(dc, &format!("{pct}%"), pr, text_c, DT_RIGHT);
-    SelectObject(dc, fonts.glyph);
-    text(dc, if ac { "\u{E83E}" } else { "\u{E83F}" }, RECT { left: pr.left - sc(28), right: pr.left - sc(4), ..r }, glyph_c, DT_CENTER);
+    let mid = (r.top + r.bottom) / 2;
+    battery_glyph(dc, RECT { left: pr.left - sc(30), top: mid - sc(8), right: pr.left - sc(4), bottom: mid + sc(8) }, pct, ac, glyph_c, pal().bg);
 }
 
 /// "Sun, 13 Dec" in the user's language.

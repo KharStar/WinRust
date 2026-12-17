@@ -176,7 +176,7 @@ const BELL: i32 = -30; // the macOS style's notification bell, left of the clock
 const SYS_LANG: i32 = 42; // the language label's slot
 const SYS_WIFI: i32 = 32; // the wifi icon's slot
 const SYS_VOL: i32 = 22; // the volume glyph
-const SYS_BAT_W: i32 = 22; // the battery itself
+const SYS_BAT_W: i32 = 24; // the battery itself
 const SYS_BAT_PCT: i32 = 40; // the percentage next to it
 const SYS_BAT: i32 = SYS_BAT_W + 8 + SYS_BAT_PCT; // 70: the battery and the percentage
 const SYS_END: i32 = 2; // air after the last icon, inside the pill
@@ -449,7 +449,6 @@ thread_local! {
 thread_local! { static DRAG_OVER: Cell<i32> = const { Cell::new(NONE) }; }
 
 
-const CHARGE_BARS: i32 = 4;
 const CHARGE_STEP_MS: u64 = 400; // one bar more per step
 
 thread_local! {
