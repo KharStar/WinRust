@@ -18,6 +18,7 @@ pub mod eco;
 pub mod fg;
 pub mod files;
 pub mod journal;
+pub mod icons;
 pub mod launch;
 pub mod mem;
 pub mod mft;

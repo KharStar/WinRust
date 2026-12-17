@@ -982,9 +982,9 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let (vol, muted) = VOL.get();
     let vg = if muted || vol == 0 { "\u{E74F}" } else if vol < 34 { "\u{E993}" } else if vol < 67 { "\u{E994}" } else { "\u{E995}" };
     // by its ink, not its cell: the speaker starts where the layout says and stands level with its neighbours
-    SetTextColor(dc, if muted { BAD } else { ink });
-    let vw = wide(vg);
-    windows_sys::Win32::Graphics::Gdi::TextOutW(dc, tb.left + st.vol - vink[0], mid - vink[3] / 2 - vink[2], vw.as_ptr(), vw.len() as i32 - 1);
+    let vx = tb.left + st.vol - vink[0];
+    let vr = RECT { left: vx, top: mid - sc(12), right: vx + sc(24), bottom: mid + sc(12) };
+    winrust_common::icons::try_draw_glyph(dc, vg, vr, if muted { BAD } else { ink }, DT_LEFT);
     let (pct, ac) = BAT.get();
     if pct >= 0 {
         // the battery: a rounded outline, the charge as a fill, the percentage beside it

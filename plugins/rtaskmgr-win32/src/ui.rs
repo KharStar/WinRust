@@ -226,6 +226,10 @@ impl<'a> G<'a> {
         let w: Vec<u16> = s.encode_utf16().collect();
         unsafe {
             let old = SelectObject(self.dc, self.fonts.get(f) as HGDIOBJ);
+            if winrust_common::icons::try_draw_glyph(self.dc, s, r.rc(), c.c(), flags) {
+                SelectObject(self.dc, old);
+                return;
+            }
             SetBkMode(self.dc, TRANSPARENT as i32);
             SetTextColor(self.dc, c.c());
             let mut rc = r.rc();

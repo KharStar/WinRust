@@ -60,11 +60,14 @@ impl Ui {
         CreateFontW(-self.px(size), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, wide(face).as_ptr())
     }
     unsafe fn text_in(&self, s: &str, b: Box4, size: f32, weight: i32, color: u32, flags: u32, face: &str) {
+        let mut r = RECT { left: self.px(b[0]), top: self.px(b[1]), right: self.px(b[2]), bottom: self.px(b[3]) };
+        if winrust_common::icons::draw_glyph(self.dc, s, r, color, flags, self.px(size)) {
+            return;
+        }
         let f = self.font(size, weight, face);
         let of = SelectObject(self.dc, f);
         SetTextColor(self.dc, color);
         SetBkMode(self.dc, TRANSPARENT as i32);
-        let mut r = RECT { left: self.px(b[0]), top: self.px(b[1]), right: self.px(b[2]), bottom: self.px(b[3]) };
         DrawTextW(self.dc, wide(s).as_ptr(), -1, &mut r, flags | DT_NOPREFIX);
         SelectObject(self.dc, of);
         DeleteObject(f);

@@ -58,6 +58,9 @@ pub(super) unsafe fn text(dc: HDC, font: isize, s: &str, mut r: RECT, color: u32
     unsafe {
         SelectObject(dc, font as _);
         SetBkMode(dc, TRANSPARENT as _);
+        if winrust_common::icons::try_draw_glyph(dc, s, r, color, flags) {
+            return;
+        }
         SetTextColor(dc, color);
         DrawTextW(dc, wide(s).as_ptr(), -1, &mut r, flags | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     }
