@@ -55,22 +55,30 @@ pub(super) unsafe fn fill(dc: HDC, r: RECT, c: u32, rad: i32) {
 
 /// Bars lit at time `ms` while charging: 0, 1 … 4, over again.
 /// The battery in the new icon family: outline and level, with a bolt while charging.
-pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, col: u32, back: u32) {
+pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, col: u32, back: u32, font: HFONT, text: u32) {
     let (w, h) = (r.right - r.left, r.bottom - r.top);
-    if w < 4 || h < 4 {
+    if w < 8 || h < 6 {
         return;
     }
-    winrust_common::icons::draw_stretch(dc, winrust_common::icons::Icon::BatteryEmpty, r.left, r.top, w, h, col);
-    let left = r.left + (w as f32 * 3.2 / 24.0) as i32;
-    let right = r.left + (w as f32 * 18.0 / 24.0) as i32;
-    let top = r.top + (h as f32 * 8.8 / 24.0) as i32;
-    let bottom = r.top + (h as f32 * 15.2 / 24.0) as i32;
+    // Android 17 Pixel battery: 24 x 14 frame, 1.5 stroke, fill inset 3.5 / 1.5, 0.5 gap.
+    winrust_common::icons::draw_stretch(dc, winrust_common::icons::Icon::AospBatteryFrame, r.left, r.top, w, h, col);
+    let (sx, sy) = (w as f32 / 24.0, h as f32 / 14.0);
+    let left = r.left + (4.0 * sx) as i32;
+    let right = r.left + (22.0 * sx) as i32;
+    let top = r.top + (2.0 * sy) as i32;
+    let bottom = r.top + (12.0 * sy) as i32;
     let level = (((right - left) as f32) * pct.clamp(0, 100) as f32 / 100.0).max(1.0) as i32;
     fill(dc, RECT { left, top, right: (left + level).min(right), bottom }, col, ((bottom - top) / 3).max(1));
-    if ac {
-        let d = ((h as f32) * 0.62).max(6.0) as i32;
-        winrust_common::icons::draw(dc, winrust_common::icons::Icon::Bolt, r.left + (w - d) / 2, r.top + (h - d) / 2, d, back);
+    let mut tr = r;
+    if ac && pct < 100 {
+        let d = ((h as f32) * 0.55).max(5.0) as i32;
+        winrust_common::icons::draw(dc, winrust_common::icons::Icon::AospBatteryBolt, r.left + (w as f32 * 0.04) as i32, r.top + (h - d) / 2, d, back);
+        tr.left += d + (w as f32 * 0.04) as i32;
     }
+    SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT as i32);
+    SetTextColor(dc, text);
+    DrawTextW(dc, wide(&format!("{pct}")).as_ptr(), -1, &mut tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 }
 
 pub(super) unsafe fn text(dc: HDC, s: &str, mut r: RECT, c: u32, flags: u32) {
@@ -280,11 +288,9 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let (pct, ac) = BAT.get();
     if pct >= 0 {
         let col = if ac { GOOD } else if pct <= 15 { BAD } else { pal().text };
-        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(15));
+        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(18));
         let (bx, by) = (cx - bw / 2 - sc(1), y1 + sc(SYS_VOL));
-        battery_glyph(dc, RECT { left: bx, top: by, right: bx + bw, bottom: by + bh }, pct, ac, col, mix(pal().bg, pal().hover, tg));
-        SelectObject(dc, f_small);
-        text(dc, &format!("{pct}%"), cell(y1 + sc(SYS_VOL + SYS_BAT_W + 8), sc(18)), pal().text, DT_CENTER);
+        battery_glyph(dc, RECT { left: bx, top: by, right: bx + bw, bottom: by + bh }, pct, ac, col, mix(pal().bg, pal().hover, tg), f_small, pal().text);
     }
 
     let cb = cell(l.clock.0, l.clock.1 - l.clock.0);
@@ -644,11 +650,9 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     if pct >= 0 {
         let x = xv + sc(SYS_VOL);
         let col = if ac { GOOD } else if pct <= 15 { BAD } else { pal().text };
-        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(15));
+        let (bw, bh) = (icon_sc(SYS_BAT_W), icon_sc(18));
         let by = mid - bh / 2;
-        battery_glyph(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, pct, ac, col, mix(pal().bg, pal().hover, tg));
-        SelectObject(dc, f_txt);
-        text(dc, &format!("{pct}%"), cell(x + bw + sc(8), sc(SYS_BAT_PCT)), pal().text, DT_LEFT);
+        battery_glyph(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, pct, ac, col, mix(pal().bg, pal().hover, tg), f_small, pal().text);
     }
 
     // time (semibold) over the date (dimmed); the cell is as wide as the wider line, so both get the same air

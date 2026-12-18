@@ -3,6 +3,7 @@ use super::*;
 
 thread_local! {
     pub(super) static WIRED: Cell<bool> = const { Cell::new(false) }; // the default route is not Wi-Fi: a cable is in use (#555)
+    pub(super) static MOBILE: Cell<i32> = const { Cell::new(-1) }; // WWAN signal bars 1..5, -1 when no mobile profile
     pub(super) static EP: RefCell<Option<IAudioEndpointVolume>> = const { RefCell::new(None) };
 }
 
@@ -126,9 +127,35 @@ pub(crate) unsafe fn read_wifi() {
     WIRED.set(wired_in_use());
 }
 
+/// Reads a Windows mobile-broadband (WWAN) profile's signal bars. Cached: called every few seconds from the tick.
+pub(crate) unsafe fn read_mobile() {
+    use std::sync::Once;
+    use windows::Networking::Connectivity::NetworkInformation;
+    use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        let _ = RoInitialize(RO_INIT_MULTITHREADED);
+    });
+    let mut bars = -1;
+    if let Ok(profiles) = NetworkInformation::GetConnectionProfiles() {
+        for p in profiles {
+            if p.IsWwanConnectionProfile().unwrap_or(false) {
+                if let Ok(b) = p.GetSignalBars() {
+                    if let Ok(v) = b.Value() {
+                        if v > 0 {
+                            bars = v as i32;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    MOBILE.set(bars);
+}
+
 /// What the network icon shows: the connection in use (see `link`).
 pub(crate) fn net() -> Link {
-    link(WIFI.get(), INET.get(), WIRED.get())
+    link4(WIFI.get(), INET.get(), WIRED.get(), MOBILE.get())
 }
 
 /// True when the interface that carries the default route is not Wi-Fi: a plugged-in cable outranks a
@@ -153,20 +180,21 @@ pub(crate) unsafe fn wifi_glyph(dc: HDC, cx: i32, cy: i32, s: i32, lit: i32, on:
     let r = RECT { left: cx - s / 2, top: cy - s / 2, right: cx + s / 2, bottom: cy + s / 2 };
     use winrust_common::icons::Icon;
     if mark == 1 {
-        winrust_common::icons::draw_rect(dc, Icon::WifiOff, r, on);
+        winrust_common::icons::draw_rect(dc, Icon::AospWifiOff, r, on);
         return;
     }
     if mark == 2 {
-        winrust_common::icons::draw_rect(dc, Icon::WifiWarning, r, on);
+        winrust_common::icons::draw_rect(dc, Icon::AospNoInternet, r, on);
         return;
     }
+    // Android 17 has four filled levels; WinRust keeps three tiers: 1, 2 and full (4).
     let icon = match lit {
-        3 => Icon::WifiHigh,
-        2 => Icon::WifiMedium,
-        _ => Icon::WifiLow,
+        3 => Icon::AospWifi4,
+        2 => Icon::AospWifi2,
+        _ => Icon::AospWifi1,
     };
     if lit < 3 {
-        winrust_common::icons::draw_rect(dc, Icon::WifiHigh, r, off);
+        winrust_common::icons::draw_rect(dc, Icon::AospWifi0, r, off);
     }
     winrust_common::icons::draw_rect(dc, icon, r, on);
 }
@@ -202,6 +230,10 @@ pub(crate) unsafe fn net_icon(dc: HDC, cx: i32, cy: i32, s: i32, _f_glyph: HFONT
         Link::Wifi(q) => wifi_glyph(dc, cx, cy, s, arcs_lit(q), on, off, 0),
         Link::NoInternet(q) => wifi_glyph(dc, cx, cy, s, arcs_lit(q), mix(on, pal().bg, 0.3), off, 2),
         Link::Offline => wifi_glyph(dc, cx, cy, s, 0, on, mix(pal().dim, pal().bg, 0.2), 1),
+        Link::Cellular(q) => {
+            let icon = if q >= 4 { winrust_common::icons::Icon::AospCell4 } else if q >= 2 { winrust_common::icons::Icon::AospCell2 } else { winrust_common::icons::Icon::AospCell1 };
+            winrust_common::icons::draw_rect(dc, icon, RECT { left: cx - s, top: cy - s, right: cx + s, bottom: cy + s }, on);
+        }
         Link::Cable => {
             winrust_common::icons::draw_rect(dc, winrust_common::icons::Icon::Ethernet, RECT { left: cx - s, top: cy - s, right: cx + s, bottom: cy + s }, on);
         }

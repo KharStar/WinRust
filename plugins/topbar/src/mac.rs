@@ -988,13 +988,11 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let (pct, ac) = BAT.get();
     if pct >= 0 {
         // the battery: a rounded outline, the charge as a fill, the percentage beside it
+        let (bw, bh) = (sc(31), sc(18));
         let x = tb.left + st.bat.0;
-        let (bw, bh) = (st.bat.1, st.bat.2);
         let by = mid - bh / 2;
         let col = if ac { GOOD } else if pct <= 15 { BAD } else { ink };
-        battery_glyph(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, pct, ac, col, pal().bg);
-        SelectObject(dc, f_small);
-        text(dc, &format!("{pct}%"), RECT { left: tb.left + st.pct, top, right: tb.right + sc(40), bottom: bot }, ink, DT_LEFT | DT_NOCLIP);
+        battery_glyph(dc, RECT { left: x, top: by, right: x + bw, bottom: by + bh }, pct, ac, col, pal().bg, f_small, ink);
     }
     // the bell: lit in the accent with their number when notifications wait
     let bw = bell_w();

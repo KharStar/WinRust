@@ -76,7 +76,8 @@ unsafe fn render_into_sized(icon: Icon, w: i32, h: i32, color: u32, bits: *mut u
     GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
     let rgb = (color & 255) << 16 | (color & 0xFF00) | (color >> 16 & 255);
     let argb = 0xFF00_0000 | rgb;
-    let (sx, sy) = (w as f32 / 24.0, h as f32 / 24.0);
+    let (vw, vh) = icon.viewbox();
+    let (sx, sy) = (w as f32 / vw, h as f32 / vh);
     let mut brush: *mut GpSolidFill = std::ptr::null_mut();
     let mut pen: *mut GpPen = std::ptr::null_mut();
     GdipCreateSolidFill(argb, &mut brush);
@@ -84,7 +85,7 @@ unsafe fn render_into_sized(icon: Icon, w: i32, h: i32, color: u32, bits: *mut u
     GdipSetPenStartCap(pen, LineCapRound);
     GdipSetPenEndCap(pen, LineCapRound);
     GdipSetPenLineJoin(pen, LineJoinRound);
-    for Shape { fill, cmds } in icon.shapes() {
+    for Shape { fill, stroke, cmds } in icon.shapes() {
         let mut path: *mut GpPath = std::ptr::null_mut();
         if GdipCreatePath(FillModeWinding, &mut path) != 0 || path.is_null() {
             continue;
@@ -115,7 +116,8 @@ unsafe fn render_into_sized(icon: Icon, w: i32, h: i32, color: u32, bits: *mut u
         }
         if *fill {
             GdipFillPath(g, brush as *mut GpBrush, path);
-        } else {
+        } else if *stroke > 0.0 {
+            GdipSetPenWidth(pen, stroke * ((sx + sy) * 0.5));
             GdipDrawPath(g, pen, path);
         }
         GdipDeletePath(path);

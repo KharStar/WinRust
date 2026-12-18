@@ -275,6 +275,9 @@ pub(super) fn refresh_status() {
         if n.is_multiple_of(3) {
             read_wifi();
         }
+        if n.is_multiple_of(15) {
+            read_mobile();
+        }
         refresh_discord();
     }
     unsafe {

@@ -176,9 +176,9 @@ const BELL: i32 = -30; // the macOS style's notification bell, left of the clock
 const SYS_LANG: i32 = 42; // the language label's slot
 const SYS_WIFI: i32 = 32; // the wifi icon's slot
 const SYS_VOL: i32 = 22; // the volume glyph
-const SYS_BAT_W: i32 = 24; // the battery itself
-const SYS_BAT_PCT: i32 = 40; // the percentage next to it
-const SYS_BAT: i32 = SYS_BAT_W + 8 + SYS_BAT_PCT; // 70: the battery and the percentage
+const SYS_BAT_W: i32 = 31; // the battery itself (24:14 Pixel frame)
+
+const SYS_BAT: i32 = SYS_BAT_W + 6; // the battery (percentage inside) and its air
 const SYS_END: i32 = 2; // air after the last icon, inside the pill
 const CLOCK_PAD: i32 = 6; // air on each side of the clock block
 const CLOCK_MIN: i32 = 72; // a short date ("1/1/2026") must not make the block hug its edges

@@ -5,6 +5,7 @@
 pub(crate) enum Link {
     Wifi(i32),       // on wifi with internet, signal 0..100
     NoInternet(i32), // on wifi, but no way out
+    Cellular(i32),   // a WWAN (mobile broadband) profile, signal bars 1..5
     Cable,           // internet over a wired (non-Wi-Fi) connection
     Offline,         // no connection at all
 }
@@ -14,6 +15,11 @@ pub(crate) enum Link {
 /// `online`: Windows sees a way to the internet.
 /// `wired`: the interface that carries the default route is not Wi-Fi.
 pub(crate) fn link(wifi: i32, online: bool, wired: bool) -> Link {
+    link4(wifi, online, wired, -1)
+}
+
+/// Like `link`, but with a connected WWAN profile (signal bars 1..5) as the fallback when no Wi-Fi/cable route exists.
+pub(crate) fn link4(wifi: i32, online: bool, wired: bool, mobile: i32) -> Link {
     if wired {
         // A cable in use outranks a Wi-Fi adapter that is still connected: Windows' own tray icon shows
         // the connection it actually routes over (#555).
@@ -22,7 +28,9 @@ pub(crate) fn link(wifi: i32, online: bool, wired: bool) -> Link {
     match (wifi, online) {
         (q, true) if q >= 0 => Link::Wifi(q),
         (q, false) if q >= 0 => Link::NoInternet(q),
+        (_, true) if mobile > 0 => Link::Cellular(mobile),
         (_, true) => Link::Cable,
+        (_, false) if mobile > 0 => Link::Cellular(mobile),
         _ => Link::Offline,
     }
 }
@@ -43,5 +51,11 @@ mod tests {
     fn a_cable_in_use_outranks_connected_wifi() {
         assert_eq!(link(80, true, true), Link::Cable);
         assert_eq!(link(80, false, true), Link::Offline);
+    }
+
+    #[test]
+    fn a_wwan_profile_is_shown_when_no_lan_or_wifi_carries_the_route() {
+        assert_eq!(link4(-1, true, false, 4), Link::Cellular(4));
+        assert_eq!(link4(80, true, false, 4), Link::Wifi(80));
     }
 }
