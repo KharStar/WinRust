@@ -688,14 +688,9 @@ pub(crate) unsafe fn field(dc: HDC, r: RECT, lit: f32, rad: i32) {
     fill_round(dc, r.left as f32, r.top as f32, (r.right - r.left) as f32, (r.bottom - r.top) as f32, rad as f32, rgb(255, 255, 255), a);
 }
 
-/// Start: four rounded squares in the text colour.
-unsafe fn start_mark(dc: HDC, cx: f32, cy: f32, s: f32, c: u32, a: f32) {
-    let gap = (s * 0.1).round().max(1.0);
-    let q = ((s - gap) / 2.0).round();
-    let (x, y) = ((cx - q - gap / 2.0).round(), (cy - q - gap / 2.0).round());
-    for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-        fill_round(dc, x + i as f32 * (q + gap), y + j as f32 * (q + gap), q, q, q * 0.22, c, a);
-    }
+/// Start: the Windows 11 gradient logo.
+unsafe fn start_mark(dc: HDC, cx: f32, cy: f32, s: f32, _c: u32, a: f32) {
+    crate::windows_logo(dc, RECT { left: (cx - s / 2.0) as i32, top: (cy - s / 2.0) as i32, right: (cx + s / 2.0) as i32, bottom: (cy + s / 2.0) as i32 }, a);
 }
 
 /// Task View: a window with another behind it, in outline.
