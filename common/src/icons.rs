@@ -23,7 +23,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::Graphics::GdiPlus::{
     GdipAddPathBezier, GdipAddPathLine, GdipClosePathFigure, GdipCreateBitmapFromScan0, GdipCreatePath,
     GdipCreatePen1, GdipCreateSolidFill, GdipDeleteBrush, GdipDeleteGraphics, GdipDeletePath, GdipDeletePen,
-    GdipDrawPath, GdipFillPath, GdipGetImageGraphicsContext, GdipGraphicsClear, GdipSetPenEndCap, GdipSetPenLineJoin, GdipSetPenWidth,
+    GdipDrawPath, GdipFillPath, GdipGetImageGraphicsContext, GdipGraphicsClear, GdipSetPenEndCap, GdipSetPenLineJoin, GdipSetPenWidth, GdipStartFigure,
     GdipSetPenStartCap, GdipSetPixelOffsetMode, GdipSetSmoothingMode, GdiplusStartup, GdiplusStartupInput, FillModeWinding,
     GpBrush, GpGraphics, GpPath, GpPen, GpSolidFill, LineCapRound, LineJoinRound, PixelOffsetModeHalf,
     SmoothingModeAntiAlias, UnitPixel,
@@ -95,6 +95,7 @@ unsafe fn render_into_sized(icon: Icon, w: i32, h: i32, color: u32, bits: *mut u
         for cmd in *cmds {
             match *cmd {
                 Cmd::M(x, y) => {
+                    GdipStartFigure(path);
                     GdipAddPathLine(path, x * sx, y * sy, x * sx, y * sy);
                     cur = (x, y);
                     open = true;

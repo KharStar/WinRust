@@ -137,6 +137,9 @@ write('aosp-wifi-0', '0 0 24 24', [{ d: wLine1 }, { d: wLine2 }, { d: wDot }]);
 write('aosp-wifi-1', '0 0 24 24', [{ d: wDot }]);
 write('aosp-wifi-2', '0 0 24 24', [{ d: wLine2 }, { d: wDot }]);
 write('aosp-wifi-4', '0 0 24 24', [{ d: wLine1 }, { d: wLine2 }, { d: wDot }]);
+write('aosp-wifi-outer', '0 0 24 24', [{ d: wLine1 }]);
+write('aosp-wifi-inner', '0 0 24 24', [{ d: wLine2 }]);
+write('aosp-wifi-dot', '0 0 24 24', [{ d: wDot }]);
 write('aosp-wifi-off', '0 0 24 24', [{ d: wLine1 }, { d: wLine2 }, { d: wDot }, { d: 'M4.5 19.5 L19.5 4.5', stroke: 1.8 }]);
 
 // Cellular: four rounded vertical bars in the style of the Android 17 status bar reference.

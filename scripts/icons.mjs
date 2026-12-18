@@ -237,14 +237,8 @@ function parseSvg(name, text) {
     const sw = stroke ? parseFloat(attrs['stroke-width'] || '1.9') : 0;
     if (!fill && !stroke) continue;
     const raw = parsePath(attrs.d);
-    // split into one figure per M so every shape is a single subpath
-    let figure = null;
-    const push = () => { if (figure && figure.length > 1) shapes.push({ fill, stroke: sw, cmds: figure }); };
-    for (const c of raw) {
-      if (c.t === 'M') { push(); figure = [c]; }
-      else if (figure) figure.push(c);
-    }
-    push();
+    // Keep all subpaths in one Shape: GDI+ FillModeWinding then cuts the counters in 0, 6, 8, 9.
+    if (raw.length > 1) shapes.push({ fill, stroke: sw, cmds: raw });
   }
   if (!shapes.length) throw new Error(name + ': no drawable paths');
   return { shapes, viewBox };

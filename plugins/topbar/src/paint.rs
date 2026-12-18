@@ -147,7 +147,7 @@ pub(super) unsafe fn windows_logo(dc: HDC, r: RECT, a: f32) {
     GdipAddPathArc(clip, fx, fy + fh - d, d, d, 90.0, 90.0);
     GdipClosePathFigure(clip);
     gp::GdipSetClipPath(g, clip, gp::CombineModeReplace);
-    let argb = |c: u32, al: f32| ((al.clamp(0.0, 1.0) * 255.0) as u32) << 24 | (c & 255) << 16 | (c & 0xFF00) | (c >> 16 & 255);
+    let argb = |c: u32, al: f32| ((al.clamp(0.0, 1.0) * 255.0) as u32) << 24 | (c & 0x00FF_FFFF);
     let gap = s as f32 * 22.0 / 482.0;
     let q = (s as f32 - gap) / 2.0;
     let tiles = [(0.0, 0.0, 0x4BD1FF, 0x20A4E5), (q + gap, 0.0, 0x0DACEA, 0x0686DA), (0.0, q + gap, 0x26A3ED, 0x0379D2), (q + gap, q + gap, 0x0D89DD, 0x0377D3)];

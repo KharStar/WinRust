@@ -187,14 +187,12 @@ pub(crate) unsafe fn wifi_glyph(dc: HDC, cx: i32, cy: i32, s: i32, lit: i32, on:
         winrust_common::icons::draw_rect(dc, Icon::AospNoInternet, r, on);
         return;
     }
-    // Android 17 has four filled levels; WinRust keeps three tiers: 1, 2 and full (4).
-    let icon = match lit {
-        3 => Icon::AospWifi4,
-        2 => Icon::AospWifi2,
-        _ => Icon::AospWifi1,
-    };
-    // Only the lit arcs: no ghost outline, so 1/2/3 really reads as the signal level.
-    winrust_common::icons::draw_rect(dc, icon, r, on);
+    // The full vd_wifi silhouette stays readable, while the lit pieces show the level:
+    // dot = low, dot + inner arc = medium, all three = full.
+    let dim = mix(pal().dim, pal().bg, 0.72);
+    winrust_common::icons::draw_rect(dc, Icon::AospWifiOuter, r, if lit >= 3 { on } else { dim });
+    winrust_common::icons::draw_rect(dc, Icon::AospWifiInner, r, if lit >= 2 { on } else { dim });
+    winrust_common::icons::draw_rect(dc, Icon::AospWifiDot, r, on);
 }
 
 /// Hover key of the tray chevron's turn.
