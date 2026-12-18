@@ -55,29 +55,31 @@ pub(super) unsafe fn fill(dc: HDC, r: RECT, c: u32, rad: i32) {
 
 /// Bars lit at time `ms` while charging: 0, 1 … 4, over again.
 /// The battery in the new icon family: outline and level, with a bolt while charging.
-pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, col: u32, back: u32, font: HFONT, text: u32) {
+pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, _col: u32, back: u32, font: HFONT, _text: u32) {
     let (w, h) = (r.right - r.left, r.bottom - r.top);
     if w < 8 || h < 6 {
         return;
     }
-    // Android 17 Pixel battery: 24 x 14 frame, 1.5 stroke, fill inset 3.5 / 1.5, 0.5 gap.
-    winrust_common::icons::draw_stretch(dc, winrust_common::icons::Icon::AospBatteryFrame, r.left, r.top, w, h, col);
+    // Android 17 Pixel battery: white/black frame and text, grey level fill, green while charging, red when low.
+    let fg = pal().text;
+    let fill_col = if ac { rgb(52, 168, 83) } else if pct <= 15 { rgb(234, 67, 53) } else if style().light() { rgb(154, 160, 166) } else { rgb(95, 99, 104) };
+    winrust_common::icons::draw_stretch(dc, winrust_common::icons::Icon::AospBatteryFrame, r.left, r.top, w, h, fg);
     let (sx, sy) = (w as f32 / 24.0, h as f32 / 14.0);
     let left = r.left + (4.0 * sx) as i32;
     let right = r.left + (22.0 * sx) as i32;
     let top = r.top + (2.0 * sy) as i32;
     let bottom = r.top + (12.0 * sy) as i32;
     let level = (((right - left) as f32) * pct.clamp(0, 100) as f32 / 100.0).max(1.0) as i32;
-    fill(dc, RECT { left, top, right: (left + level).min(right), bottom }, col, ((bottom - top) / 3).max(1));
+    fill(dc, RECT { left, top, right: (left + level).min(right), bottom }, fill_col, ((bottom - top) / 3).max(1));
     let mut tr = r;
     if ac && pct < 100 {
         let d = ((h as f32) * 0.55).max(5.0) as i32;
-        winrust_common::icons::draw(dc, winrust_common::icons::Icon::AospBatteryBolt, r.left + (w as f32 * 0.04) as i32, r.top + (h - d) / 2, d, back);
+        winrust_common::icons::draw(dc, winrust_common::icons::Icon::AospBatteryBolt, r.left + (w as f32 * 0.04) as i32, r.top + (h - d) / 2, d, fg);
         tr.left += d + (w as f32 * 0.04) as i32;
     }
     SelectObject(dc, font);
     SetBkMode(dc, TRANSPARENT as i32);
-    SetTextColor(dc, text);
+    SetTextColor(dc, fg);
     DrawTextW(dc, wide(&format!("{pct}")).as_ptr(), -1, &mut tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 }
 
