@@ -75,7 +75,7 @@ pub(super) unsafe fn start_logo(dc: HDC, r: RECT, a: f32) {
             let mut small: *mut GpBitmap = null_mut();
             if !bmp.is_null() && GdipCreateBitmapFromScan0(128, 128, 0, 0x000E_200B /* 32bpp PARGB */, null(), &mut small) == 0 {
                 let mut sg: *mut GpGraphics = null_mut();
-                if GdipGetImageGraphicsContext(small, &mut sg) == 0 {
+                if GdipGetImageGraphicsContext(small as *mut GpImage, &mut sg) == 0 {
                     GdipSetInterpolationMode(sg, InterpolationModeHighQualityBicubic);
                     GdipSetPixelOffsetMode(sg, PixelOffsetModeHighQuality);
                     GdipDrawImageRectI(sg, bmp as *mut GpImage, 0, 0, 128, 128);
