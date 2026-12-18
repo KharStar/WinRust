@@ -415,7 +415,7 @@ impl Icon {
         match self {
             Icon::Accessibility => (24.0, 24.0),
             Icon::AospAirplane => (18.0, 16.0),
-            Icon::AospAlarm => (24.0, 24.0),
+            Icon::AospAlarm => (960.0, 960.0),
             Icon::AospBatteryBolt => (16.0, 20.0),
             Icon::AospBatteryFrame => (24.0, 14.0),
             Icon::AospBluetooth => (17.0, 16.0),

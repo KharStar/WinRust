@@ -105,7 +105,7 @@ const loc = pathData(await raw('/packages/SystemUI/res/drawable/ic_location.xml'
 write('aosp-location', '0 0 960 960', loc.map(d => ({ d: convert(d) })));
 const alarmXml = await raw('/packages/SystemUI/res/drawable/ic_alarm.xml');
 const alarm = pathData(alarmXml);
-write('aosp-alarm', '0 0 24 24', alarm.map(d => ({ d: convert(d) })));
+write('aosp-alarm', '0 0 960 960', alarm.map(d => ({ d: convert(d) })));
 
 // Wi-Fi off and no-internet status icons.
 const woff = pathData(await raw('/packages/SystemUI/res/drawable/ic_signal_wifi_off.xml'));
