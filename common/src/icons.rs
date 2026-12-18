@@ -23,7 +23,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::Graphics::GdiPlus::{
     GdipAddPathBezier, GdipAddPathLine, GdipClosePathFigure, GdipCreateBitmapFromScan0, GdipCreatePath,
     GdipCreatePen1, GdipCreateSolidFill, GdipDeleteBrush, GdipDeleteGraphics, GdipDeletePath, GdipDeletePen,
-    GdipDrawPath, GdipFillPath, GdipGetImageGraphicsContext, GdipGraphicsClear, GdipSetPenEndCap, GdipSetPenLineJoin, GdipSetPenWidth, GdipStartFigure,
+    GdipDrawPath, GdipFillPath, GdipGetImageGraphicsContext, GdipGraphicsClear, GdipSetPenEndCap, GdipSetPenLineJoin, GdipSetPenWidth,
     GdipSetPenStartCap, GdipSetPixelOffsetMode, GdipSetSmoothingMode, GdiplusStartup, GdiplusStartupInput, FillModeWinding,
     GpBrush, GpGraphics, GpPath, GpPen, GpSolidFill, LineCapRound, LineJoinRound, PixelOffsetModeHalf,
     SmoothingModeAntiAlias, UnitPixel,
@@ -54,6 +54,7 @@ fn start_gdiplus() {
 
 unsafe extern "system" {
     fn GdipDisposeImage(image: *mut core::ffi::c_void) -> i32;
+    fn GdipStartFigure(path: *mut GpPath) -> i32;
 }
 
 /// 32-bit DIB pixels of one rasterized icon: premultiplied ARGB in `color` (COLORREF: 0x00BBGGRR).
