@@ -123,6 +123,49 @@ pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, _col: u
     }
 }
 
+/// The Windows 11 logo: four gradient tiles, rounded at the outer corners (the supplied windows-11.svg).
+pub(super) unsafe fn windows_logo(dc: HDC, r: RECT, a: f32) {
+    use windows_sys::Win32::Graphics::GdiPlus as gp;
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    let s = w.min(h);
+    if s < 4 {
+        return;
+    }
+    let (x, y) = (r.left + (w - s) / 2, r.top + (h - s) / 2);
+    let mut g: *mut GpGraphics = null_mut();
+    if GdipCreateFromHDC(dc, &mut g) != 0 || g.is_null() {
+        return;
+    }
+    GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
+    let d = (s as f32 * 60.0 / 482.0).max(2.0);
+    let mut clip: *mut GpPath = null_mut();
+    GdipCreatePath(FillModeAlternate, &mut clip);
+    let (fx, fy, fw, fh) = (x as f32, y as f32, s as f32, s as f32);
+    GdipAddPathArc(clip, fx, fy, d, d, 180.0, 90.0);
+    GdipAddPathArc(clip, fx + fw - d, fy, d, d, 270.0, 90.0);
+    GdipAddPathArc(clip, fx + fw - d, fy + fh - d, d, d, 0.0, 90.0);
+    GdipAddPathArc(clip, fx, fy + fh - d, d, d, 90.0, 90.0);
+    GdipClosePathFigure(clip);
+    gp::GdipSetClipPath(g, clip, gp::CombineModeReplace);
+    let argb = |c: u32, al: f32| ((al.clamp(0.0, 1.0) * 255.0) as u32) << 24 | (c & 255) << 16 | (c & 0xFF00) | (c >> 16 & 255);
+    let gap = s as f32 * 22.0 / 482.0;
+    let q = (s as f32 - gap) / 2.0;
+    let tiles = [(0.0, 0.0, 0x4BD1FF, 0x20A4E5), (q + gap, 0.0, 0x0DACEA, 0x0686DA), (0.0, q + gap, 0x26A3ED, 0x0379D2), (q + gap, q + gap, 0x0D89DD, 0x0377D3)];
+    for (dx, dy, c1, c2) in tiles {
+        let (x0, y0) = (x as f32 + dx, y as f32 + dy);
+        let mut br: *mut gp::GpLineGradient = null_mut();
+        gp::GdipCreateLineBrushI(
+            &gp::Point { X: x0.round() as i32, Y: y0.round() as i32 },
+            &gp::Point { X: (x0 + q).round() as i32, Y: (y0 + q).round() as i32 },
+            argb(c1, a), argb(c2, a), gp::WrapModeTileFlipXY, &mut br,
+        );
+        gp::GdipFillRectangleI(g, br as *mut GpBrush, x0.round() as i32, y0.round() as i32, q.ceil() as i32, q.ceil() as i32);
+        GdipDeleteBrush(br as *mut GpBrush);
+    }
+    GdipDeletePath(clip);
+    GdipDeleteGraphics(g);
+}
+
 pub(super) unsafe fn text(dc: HDC, s: &str, mut r: RECT, c: u32, flags: u32) {
     if unsafe { winrust_common::icons::try_draw_glyph(dc, s, r, c, flags) } {
         return;
