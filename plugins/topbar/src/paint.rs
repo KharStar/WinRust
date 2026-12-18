@@ -55,84 +55,72 @@ pub(super) unsafe fn fill(dc: HDC, r: RECT, c: u32, rad: i32) {
 
 /// Bars lit at time `ms` while charging: 0, 1 … 4, over again.
 /// The battery in the new icon family: outline and level, with a bolt while charging.
-pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, _col: u32, _back: u32, font: HFONT, _text: u32) {
+pub(super) unsafe fn battery_glyph(dc: HDC, r: RECT, pct: i32, ac: bool, _col: u32, _back: u32, _font: HFONT, _text: u32) {
+    use winrust_common::icons::Icon;
     let (w, h) = (r.right - r.left, r.bottom - r.top);
-    if w < 8 || h < 6 {
+    if w < 10 || h < 7 {
         return;
     }
-    // Android 17 Pixel battery: charging is a green capsule with black percent and a white bolt;
-    // otherwise a foreground frame, grey level fill and foreground percent.
-    let fg = pal().text;
-    let green = rgb(52, 168, 83);
-    let fill_col = if pct <= 15 { rgb(234, 67, 53) } else if style().light() { rgb(154, 160, 166) } else { rgb(95, 99, 104) };
-    let (frame_col, text_col) = if ac { (green, rgb(16, 16, 16)) } else { (fg, fg) };
-    winrust_common::icons::draw_stretch(dc, winrust_common::icons::Icon::AospBatteryFrame, r.left, r.top, w, h, frame_col);
-    let (sx, sy) = (w as f32 / 24.0, h as f32 / 14.0);
-    let left = r.left + (4.0 * sx) as i32;
-    let right = r.left + (22.0 * sx) as i32;
-    let top = r.top + (2.0 * sy) as i32;
-    let bottom = r.top + (12.0 * sy) as i32;
-    let level = if ac { right - left } else { (((right - left) as f32) * pct.clamp(0, 100) as f32 / 100.0).max(1.0) as i32 };
-    fill(dc, RECT { left, top, right: (left + level).min(right), bottom }, if ac { green } else { fill_col }, ((bottom - top) / 3).max(1));
-    let mut tr = r;
+    // Android 17 BatteryFrame: 24x13 rounded body (radius 4) + 1.5x6.03 cap on the right.
+    let body_w = (w as f32 * 24.0 / 25.5) as i32;
+    let body = RECT { left: r.left, top: r.top, right: r.left + body_w, bottom: r.bottom };
+    let rad = (h as f32 * 8.0 / 13.0) as i32;
+    let light = style().light();
+    let green = rgb(24, 204, 71);
+    let bg = if ac { green } else { mix(pal().text, pal().bg, 0.45) };
+    let fill_col = if ac { green } else if light { rgb(0, 0, 0) } else { rgb(255, 255, 255) };
+    let glyph = if ac { rgb(0, 0, 0) } else if light { rgb(255, 255, 255) } else { rgb(0, 0, 0) };
+    fill(dc, body, bg, rad);
     if ac {
-        let d = ((h as f32) * 0.55).max(5.0) as i32;
-        let bx = right - d - ((w as f32) * 0.03) as i32;
-        winrust_common::icons::draw(dc, winrust_common::icons::Icon::AospBatteryBolt, bx, r.top + (h - d) / 2, d, rgb(255, 255, 255));
-        tr.right = bx;
+        fill(dc, body, green, rad);
+    } else if pct > 0 {
+        let level = ((body_w as f32 * pct.clamp(0, 100) as f32 / 100.0).ceil() as i32).max(1);
+        fill(dc, RECT { right: (body.left + level).min(body.right), ..body }, fill_col, rad);
     }
-    SelectObject(dc, font);
-    SetBkMode(dc, TRANSPARENT as i32);
-    SetTextColor(dc, text_col);
-    DrawTextW(dc, wide(&format!("{pct}")).as_ptr(), -1, &mut tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-}
-
-/// The Windows 11 logo: four gradient tiles, rounded at the outer corners (the supplied windows-11.svg).
-pub(super) unsafe fn windows_logo(dc: HDC, r: RECT, a: f32) {
-    use windows_sys::Win32::Graphics::GdiPlus as gp;
-    let (w, h) = (r.right - r.left, r.bottom - r.top);
-    let s = w.min(h);
-    if s < 4 {
+    let cap_w = (w as f32 * 1.5 / 25.5).max(1.0) as i32;
+    let cap_h = (h as f32 * 6.03 / 13.0) as i32;
+    let cap_y = r.top + (h - cap_h) / 2;
+    fill(dc, RECT { left: body.right, top: cap_y, right: body.right + cap_w, bottom: cap_y + cap_h }, if ac { green } else { fill_col }, (cap_w * 2).max(2));
+    let bolt_h = if ac { (h as f32 * 0.58).max(6.0) } else { 0.0 };
+    let bolt_w = bolt_h * 16.0 / 20.0;
+    if ac {
+        winrust_common::icons::draw_stretch(dc, Icon::AospBatteryBolt, body.right - bolt_w as i32 - 1, r.top + ((h as f32 - bolt_h) / 2.0) as i32, bolt_w as i32, bolt_h as i32, rgb(255, 255, 255));
+    }
+    // The digits are the exact BatteryGlyph.kt paths (0-9), on the 19.5x12 glyph canvas.
+    let digits: Vec<Icon> = format!("{pct}").chars().filter_map(|c| match c {
+        '0' => Some(Icon::AospDigit0), '1' => Some(Icon::AospDigit1), '2' => Some(Icon::AospDigit2),
+        '3' => Some(Icon::AospDigit3), '4' => Some(Icon::AospDigit4), '5' => Some(Icon::AospDigit5),
+        '6' => Some(Icon::AospDigit6), '7' => Some(Icon::AospDigit7), '8' => Some(Icon::AospDigit8),
+        '9' => Some(Icon::AospDigit9), _ => None,
+    }).collect();
+    if digits.is_empty() {
         return;
     }
-    let (x, y) = (r.left + (w - s) / 2, r.top + (h - s) / 2);
-    let mut g: *mut GpGraphics = null_mut();
-    if GdipCreateFromHDC(dc, &mut g) != 0 || g.is_null() {
-        return;
+    let target_h = h as f32 * 0.52;
+    let gap = (h as f32 * 0.045).max(1.0);
+    let mut sizes = Vec::new();
+    let mut total = 0.0f32;
+    for icon in digits {
+        let (vw, vh) = icon.viewbox();
+        let sc = target_h / vh;
+        let dw = vw * sc;
+        sizes.push((icon, dw, vh * sc));
+        total += dw + gap;
     }
-    GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
-    let d = (s as f32 * 60.0 / 482.0).max(2.0);
-    let mut clip: *mut GpPath = null_mut();
-    GdipCreatePath(FillModeAlternate, &mut clip);
-    let (fx, fy, fw, fh) = (x as f32, y as f32, s as f32, s as f32);
-    GdipAddPathArc(clip, fx, fy, d, d, 180.0, 90.0);
-    GdipAddPathArc(clip, fx + fw - d, fy, d, d, 270.0, 90.0);
-    GdipAddPathArc(clip, fx + fw - d, fy + fh - d, d, d, 0.0, 90.0);
-    GdipAddPathArc(clip, fx, fy + fh - d, d, d, 90.0, 90.0);
-    GdipClosePathFigure(clip);
-    gp::GdipSetClipPath(g, clip, gp::CombineModeReplace);
-    let argb = |c: u32, al: f32| ((al.clamp(0.0, 1.0) * 255.0) as u32) << 24 | (c & 255) << 16 | (c & 0xFF00) | (c >> 16 & 255);
-    let gap = s as f32 * 22.0 / 482.0;
-    let q = (s as f32 - gap) / 2.0;
-    let tiles = [
-        (0.0, 0.0, 0x4BD1FF, 0x20A4E5),
-        (q + gap, 0.0, 0x0DACEA, 0x0686DA),
-        (0.0, q + gap, 0x26A3ED, 0x0379D2),
-        (q + gap, q + gap, 0x0D89DD, 0x0377D3),
-    ];
-    for (dx, dy, c1, c2) in tiles {
-        let (x0, y0) = (x as f32 + dx, y as f32 + dy);
-        let mut br: *mut gp::GpLineGradient = null_mut();
-        gp::GdipCreateLineBrushI(
-            &Point { X: x0.round() as i32, Y: y0.round() as i32 },
-            &Point { X: (x0 + q).round() as i32, Y: (y0 + q).round() as i32 },
-            argb(c1, a), argb(c2, a), gp::WrapModeTileFlipXY, &mut br,
-        );
-        gp::GdipFillRectangleI(g, br as *mut GpBrush, x0.round() as i32, y0.round() as i32, q.ceil() as i32, q.ceil() as i32);
-        GdipDeleteBrush(br as *mut GpBrush);
+    total -= gap;
+    let right_limit = if ac { body.right - bolt_w as i32 - 2 } else { body.right };
+    let avail = (right_limit - body.left) as f32;
+    if total > avail && total > 0.0 {
+        let k = avail / total;
+        for s in &mut sizes { s.1 *= k; s.2 *= k; }
+        total = avail;
     }
-    GdipDeletePath(clip);
-    GdipDeleteGraphics(g);
+    let mut x = body.left + ((avail - total) / 2.0) as i32;
+    for (icon, dw, dh) in sizes {
+        let y = r.top + ((h as f32 - dh) / 2.0) as i32;
+        winrust_common::icons::draw_stretch(dc, icon, x, y, dw as i32, dh as i32, glyph);
+        x += dw as i32 + gap as i32;
+    }
 }
 
 pub(super) unsafe fn text(dc: HDC, s: &str, mut r: RECT, c: u32, flags: u32) {
