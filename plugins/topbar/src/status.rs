@@ -176,7 +176,7 @@ pub(crate) fn arcs_lit(q: i32) -> i32 {
 
 /// The Wi-Fi symbol drawn with anti-aliased arcs: `lit` of the 3 arcs in `on`, the rest in `off`, centered on (cx, cy),
 /// `s` px tall. `mark`: 0 none, 1 a cross (not connected), 2 an exclamation mark (connected, no internet).
-pub(crate) unsafe fn wifi_glyph(dc: HDC, cx: i32, cy: i32, s: i32, lit: i32, on: u32, off: u32, mark: u8) {
+pub(crate) unsafe fn wifi_glyph(dc: HDC, cx: i32, cy: i32, s: i32, lit: i32, on: u32, _off: u32, mark: u8) {
     let r = RECT { left: cx - s / 2, top: cy - s / 2, right: cx + s / 2, bottom: cy + s / 2 };
     use winrust_common::icons::Icon;
     if mark == 1 {
@@ -193,9 +193,7 @@ pub(crate) unsafe fn wifi_glyph(dc: HDC, cx: i32, cy: i32, s: i32, lit: i32, on:
         2 => Icon::AospWifi2,
         _ => Icon::AospWifi1,
     };
-    if lit < 3 {
-        winrust_common::icons::draw_rect(dc, Icon::AospWifi0, r, off);
-    }
+    // Only the lit arcs: no ghost outline, so 1/2/3 really reads as the signal level.
     winrust_common::icons::draw_rect(dc, icon, r, on);
 }
 
