@@ -231,8 +231,10 @@ pub(crate) unsafe fn net_icon(dc: HDC, cx: i32, cy: i32, s: i32, _f_glyph: HFONT
         Link::NoInternet(q) => wifi_glyph(dc, cx, cy, s, arcs_lit(q), mix(on, pal().bg, 0.3), off, 2),
         Link::Offline => wifi_glyph(dc, cx, cy, s, 0, on, mix(pal().dim, pal().bg, 0.2), 1),
         Link::Cellular(q) => {
+            let rect = RECT { left: cx - s, top: cy - s, right: cx + s, bottom: cy + s };
             let icon = if q >= 4 { winrust_common::icons::Icon::AospCell4 } else if q >= 2 { winrust_common::icons::Icon::AospCell2 } else { winrust_common::icons::Icon::AospCell1 };
-            winrust_common::icons::draw_rect(dc, icon, RECT { left: cx - s, top: cy - s, right: cx + s, bottom: cy + s }, on);
+            winrust_common::icons::draw_rect(dc, winrust_common::icons::Icon::AospCell0, rect, mix(pal().dim, pal().bg, 0.45));
+            winrust_common::icons::draw_rect(dc, icon, rect, on);
         }
         Link::Cable => {
             winrust_common::icons::draw_rect(dc, winrust_common::icons::Icon::Ethernet, RECT { left: cx - s, top: cy - s, right: cx + s, bottom: cy + s }, on);

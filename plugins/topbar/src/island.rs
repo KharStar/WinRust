@@ -794,7 +794,7 @@ unsafe fn render(hwnd: HWND, m: Option<&crate::quick::Media>) {
 /// The battery glyph and its percent, right-aligned in `r`.
 unsafe fn battery(dc: HDC, r: RECT, pct: i32, ac: bool, glyph_c: u32, text_c: u32, fonts: &Fonts) {
     let mid = (r.top + r.bottom) / 2;
-    battery_glyph(dc, RECT { left: r.right - sc(48), top: mid - sc(9), right: r.right, bottom: mid + sc(9) }, pct, ac, glyph_c, pal().bg, fonts.small, text_c);
+    battery_glyph(dc, RECT { left: r.right - sc(54), top: mid - sc(10), right: r.right, bottom: mid + sc(10) }, pct, ac, glyph_c, pal().bg, fonts.small, text_c);
 }
 
 /// "Sun, 13 Dec" in the user's language.

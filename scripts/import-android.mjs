@@ -113,6 +113,48 @@ write('aosp-wifi-off', '0 0 960 960', woff.map(d => ({ d: convert(d) })));
 const noinet = pathData(await raw('/packages/SystemUI/res/drawable/ic_signal_strength_zero_bar_no_internet.xml'));
 write('aosp-no-internet', '0 0 24 24', noinet.map(d => ({ d: convert(d) })));
 
+// Android 17 SystemUI status-bar Wi-Fi (vd_wifi.xml): three pieces — outer arc, inner arc, dot.
+const vdWifi = await raw('/packages/SystemUI/res/drawable/vd_wifi.xml');
+const named = (xml, name) => { const m = xml.match(new RegExp('android:name="' + name + '"[^>]*?android:pathData="([^"]+)"')); return m ? m[1] : null; };
+const vd = (name) => named(vdWifi, name);
+function affine(d, sx, sy, tx, ty) {
+  const out = []; const toks = d.match(/[MLCQZ]|-?\d*\.?\d+/g) || []; let i = 0, cmd = '';
+  const tx1 = (v) => Math.round((v * sx + tx) * 1000) / 1000;
+  while (i < toks.length) {
+    if (/^[MLCQZ]$/.test(toks[i])) cmd = toks[i++];
+    if (cmd === 'Z') { out.push('Z'); cmd = ''; continue; }
+    if (cmd === 'M' || cmd === 'L') { const x = +toks[i++], y = +toks[i++]; out.push(cmd + ' ' + tx1(x) + ' ' + tx1(y)); }
+    else if (cmd === 'Q') { const a = +toks[i++], b = +toks[i++], c = +toks[i++], e = +toks[i++]; out.push('Q ' + [tx1(a), tx1(b), tx1(c), tx1(e)].join(' ')); }
+    else if (cmd === 'C') { const v = []; for (let k = 0; k < 6; k++) v.push(tx1(+toks[i++])); out.push('C ' + v.join(' ')); }
+    else throw new Error('affine: unsupported ' + cmd);
+  }
+  return out.join(' ');
+}
+const wLine1 = affine(convert(vd('line1')), 0.8, 0.8, -13.6, -13.6);
+const wLine2 = affine(convert(vd('line2')), 0.8, 0.8, -13.6, -13.6);
+const wDot = affine(convert(vd('circle')), 0.8, 0.8, -13.6, -13.6);
+write('aosp-wifi-0', '0 0 24 24', [{ d: wLine1 }, { d: wLine2 }, { d: wDot }]);
+write('aosp-wifi-1', '0 0 24 24', [{ d: wDot }]);
+write('aosp-wifi-2', '0 0 24 24', [{ d: wLine2 }, { d: wDot }]);
+write('aosp-wifi-4', '0 0 24 24', [{ d: wLine1 }, { d: wLine2 }, { d: wDot }]);
+write('aosp-wifi-off', '0 0 24 24', [{ d: wLine1 }, { d: wLine2 }, { d: wDot }, { d: 'M4.5 19.5 L19.5 4.5', stroke: 1.8 }]);
+
+// Cellular: four rounded vertical bars in the style of the Android 17 status bar reference.
+const kk = 0.5522848;
+function bar(x, top, w, bottom) {
+  const r = w / 2, k = r * kk, x2 = x + w, y2 = bottom;
+  return 'M ' + (x + r) + ' ' + top + ' C ' + (x + r + k) + ' ' + top + ' ' + x2 + ' ' + (top + r - k) + ' ' + x2 + ' ' + (top + r) +
+    ' V ' + (y2 - r) + ' C ' + x2 + ' ' + (y2 - r + k) + ' ' + (x2 - r + k) + ' ' + y2 + ' ' + (x2 - r) + ' ' + y2 +
+    ' H ' + (x + r) + ' C ' + (x + r - k) + ' ' + y2 + ' ' + x + ' ' + (y2 - r + k) + ' ' + x + ' ' + (y2 - r) +
+    ' V ' + (top + r) + ' C ' + x + ' ' + (top + r - k) + ' ' + (x + r - k) + ' ' + top + ' ' + (x + r) + ' ' + top + ' Z';
+}
+const bars = [bar(3.6, 15.2, 3.0, 20.4), bar(8.2, 11.2, 3.0, 20.4), bar(12.8, 7.2, 3.0, 20.4), bar(17.4, 3.2, 3.0, 20.4)];
+write('aosp-cell-0', '0 0 24 24', bars.map(d => ({ d })));
+write('aosp-cell-1', '0 0 24 24', [{ d: bars[0] }]);
+write('aosp-cell-2', '0 0 24 24', [{ d: bars[0] }, { d: bars[1] }]);
+write('aosp-cell-4', '0 0 24 24', bars.map(d => ({ d })));
+write('aosp-cell-off', '0 0 24 24', [...bars.map(d => ({ d })), { d: 'M4.5 19.5 L19.5 4.5', stroke: 1.8 }]);
+
 fs.writeFileSync(path.join(SVG, 'AOSP-SOURCES.md'), `# Android 17 AOSP status icon sources
 
 All files below are from AOSP (Apache License 2.0) and are used as visual references/adapted vectors:

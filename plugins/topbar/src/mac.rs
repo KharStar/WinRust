@@ -988,7 +988,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let (pct, ac) = BAT.get();
     if pct >= 0 {
         // the battery: a rounded outline, the charge as a fill, the percentage beside it
-        let (bw, bh) = (sc(31), sc(18));
+        let (bw, bh) = (sc(36), sc(20));
         let x = tb.left + st.bat.0;
         let by = mid - bh / 2;
         let col = if ac { GOOD } else if pct <= 15 { BAD } else { ink };

@@ -1345,7 +1345,7 @@ unsafe fn mac_quick(dc: HDC, w: i32, h: i32, hot: &dyn Fn(Act) -> bool, [f_txt, 
         let pill = r(QM, h - QM - 36, QM + 94, h - QM);
         wash(dc, pill, 0.09, sc(18));
         let bmid = h - QM - 18;
-        battery_glyph(dc, r(QM + 10, bmid - 9, QM + 41, bmid + 9), pct, ac, if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, pal().bg, f_small, pal().text);
+        battery_glyph(dc, r(QM + 8, bmid - 10, QM + 44, bmid + 10), pct, ac, if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, pal().bg, f_small, pal().text);
     }
     if let Some(gear) = at(Act::Settings("ms-settings:")) {
         wash(dc, gear, if hot(Act::Settings("ms-settings:")) { 0.18 } else { 0.09 }, sc(18));

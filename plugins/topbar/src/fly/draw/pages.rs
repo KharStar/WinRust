@@ -131,7 +131,7 @@ pub(super) unsafe fn paint_quick(dc: HDC, k: Kind, w: i32, h: i32, f_txt: HFONT,
             let pill = r(16, h - 48, 102, h - 12);
             panel(dc, pill, card, edge(card), sc(36));
             let bmid = h - 30;
-            battery_glyph(dc, r(24, bmid - 9, 55, bmid + 9), pct, ac, if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, card, f_small, pal().text);
+            battery_glyph(dc, r(20, bmid - 10, 56, bmid + 10), pct, ac, if ac { GOOD } else if pct <= 15 { BAD } else { pal().text }, card, f_small, pal().text);
         }
         let gear = r(w - 54, h - 50, w - 14, h - 10);
         let hg = over == Some(Act::Settings("ms-settings:"));
