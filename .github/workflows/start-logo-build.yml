@@ -1,0 +1,103 @@
+# Cloud build for the Start-logo change (and any branch pushed to a fork).
+# Uses the repository's own scripts: scripts/build-all.ps1 -> scripts/build-plugins.ps1 + release launcher.
+name: start-logo-build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: start-logo-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Windows x64 release build
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (stable) and Windows MSVC target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo builds (workspace, rust-search, chrome-rs)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            plugins/rust-search
+            plugins/chrome-rs
+
+      - name: Verify native build dependencies
+        run: |
+          $ErrorActionPreference = 'Stop'
+          rustc --version
+          cargo --version
+          rustup target list --installed
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) { throw 'vswhere.exe not found: MSVC build tools are required' }
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC C++ build tools (x64) not found on runner' }
+          $rc = @(Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter rc.exe -ErrorAction SilentlyContinue) + @(Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin') -Recurse -Filter rc.exe -ErrorAction SilentlyContinue) | Select-Object -First 1
+          if (-not $rc) { throw 'Windows SDK resource compiler (rc.exe) not found' }
+          Write-Host "MSVC installation: $vs"
+          Write-Host "Resource compiler: $($rc.FullName)"
+
+      - name: Build all plugins, payload and launcher (release)
+        run: |
+          New-Item -ItemType Directory -Force logs | Out-Null
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-all.ps1 2>&1 | Tee-Object -FilePath logs\build-all.log
+          if ($LASTEXITCODE -ne 0) { throw "scripts\build-all.ps1 failed with exit code $LASTEXITCODE" }
+
+      - name: Assemble WinRust artifact (exe, payload exes, runtime assets)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path 'target\release\plugin-launcher.exe')) { throw 'missing target\release\plugin-launcher.exe' }
+          if (-not (Test-Path 'payload')) { throw 'missing payload\ directory: build-plugins.ps1 did not finish' }
+          New-Item -ItemType Directory -Force 'dist\payload' | Out-Null
+          Copy-Item 'target\release\plugin-launcher.exe' 'dist\WinRust.exe' -Force
+          $names = Get-Content 'payload.txt' | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' } | ForEach-Object { ($_ -split '=', 2)[0].Trim() }
+          foreach ($n in $names) {
+            $p = Join-Path 'payload' $n
+            if (-not (Test-Path $p)) { throw "missing payload executable: $p" }
+            Copy-Item $p (Join-Path 'dist\payload' $n) -Force
+          }
+          if (Test-Path 'assets') { Copy-Item 'assets' 'dist\assets' -Recurse -Force }
+          if (Test-Path 'InterVariable.ttf') { Copy-Item 'InterVariable.ttf' 'dist\InterVariable.ttf' -Force }
+          @(
+            "WinRust Start logo build"
+            "commit: ${{ github.sha }}"
+            "ref: ${{ github.ref }}"
+            (rustc --version)
+            (cargo --version)
+          ) | Set-Content 'dist\BUILD-INFO.txt' -Encoding UTF8
+          Write-Host "Artifact contents:"
+          Get-ChildItem 'dist' -Recurse -File | ForEach-Object { $_.FullName.Substring((Get-Location).Path.Length + 1) }
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ github.run_attempt }}
+          path: logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinRust-start-logo-windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

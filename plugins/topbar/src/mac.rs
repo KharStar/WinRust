@@ -688,14 +688,10 @@ pub(crate) unsafe fn field(dc: HDC, r: RECT, lit: f32, rad: i32) {
     fill_round(dc, r.left as f32, r.top as f32, (r.right - r.left) as f32, (r.bottom - r.top) as f32, rad as f32, rgb(255, 255, 255), a);
 }
 
-/// Start: four rounded squares in the text colour.
-unsafe fn start_mark(dc: HDC, cx: f32, cy: f32, s: f32, c: u32, a: f32) {
-    let gap = (s * 0.1).round().max(1.0);
-    let q = ((s - gap) / 2.0).round();
-    let (x, y) = ((cx - q - gap / 2.0).round(), (cy - q - gap / 2.0).round());
-    for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-        fill_round(dc, x + i as f32 * (q + gap), y + j as f32 * (q + gap), q, q, q * 0.22, c, a);
-    }
+/// Start: the supplied Windows 11 logo itself (assets/start.png).
+unsafe fn start_mark(dc: HDC, cx: f32, cy: f32, s: f32, a: f32) {
+    let h = (s / 2.0).round();
+    super::paint::start_logo(dc, RECT { left: (cx - h) as i32, top: (cy - h) as i32, right: (cx + h) as i32, bottom: (cy + h) as i32 }, a);
 }
 
 /// Task View: a window with another behind it, in outline.
@@ -889,7 +885,7 @@ pub(crate) unsafe fn paint(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     // Start
     let start_w = l.btn_width(0);
     wash(dc, tile(l.start_x, start_w), lit(0, hot == 0 || fly::is_open(fly::Kind::Start)), sc(9));
-    start_mark(dc, l.start_x as f32 + start_w as f32 / 2.0, mid as f32, (rest * 0.68).round(), ink, 0.9 - 0.3 * press_t(0));
+    start_mark(dc, l.start_x as f32 + start_w as f32 / 2.0, mid as f32, (rest * 0.68).round(), 0.9 - 0.3 * press_t(0));
 
     // search: a pill, or just the magnifier
     let (sx, sw, pill) = search();

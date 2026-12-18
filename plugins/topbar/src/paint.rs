@@ -7,6 +7,7 @@ thread_local! {
     // the running-app mark's own colour per app, by exe path (lower case): "path\tRRGGBB" lines
     pub(super) static MARK_COLORS: RefCell<Option<HashMap<String, u32>>> = const { RefCell::new(None) };
     pub(super) static BG: Cell<(HDC, HBITMAP, u64)> = const { Cell::new((null_mut(), null_mut(), 0)) }; // cached background layer and its key
+    static START_LOGO: Cell<(*mut core::ffi::c_void, *mut GpBitmap, bool)> = const { Cell::new((null_mut(), null_mut(), false)) }; // the Start logo's PNG stream, bitmap, and whether it was loaded
 }
 
 /// Fills `r` (right / bottom exclusive) in colour `c`; `rad` > 0 rounds the corners (rad = corner diameter), anti-aliased
@@ -50,6 +51,71 @@ pub(super) unsafe fn fill(dc: HDC, r: RECT, c: u32, rad: i32) {
     GdipFillPath(g, br as *mut GpBrush, path);
     GdipDeleteBrush(br as *mut GpBrush);
     GdipDeletePath(path);
+    GdipDeleteGraphics(g);
+}
+
+/// The Start button's logo: the supplied assets/start.png (1080x1080, transparent), decoded once by GDI+ and drawn
+/// into the square r with its own pixels and gradients, faded by a. No redrawing: the image is copied as it is.
+static START_LOGO_PNG: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/start.png"));
+
+pub(super) unsafe fn start_logo(dc: HDC, r: RECT, a: f32) {
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    if w < 2 || h < 2 || a <= 0.01 {
+        return;
+    }
+    let bmp = START_LOGO.with(|c| {
+        let (stream, mut bmp, tried) = c.get();
+        if !tried {
+            // the stream stays open as long as the bitmap: GDI+ may read it lazily
+            let stream = SHCreateMemStream(START_LOGO_PNG.as_ptr(), START_LOGO_PNG.len() as u32);
+            if stream.is_null() || GdipCreateBitmapFromStream(stream, &mut bmp) != 0 {
+                bmp = null_mut();
+            }
+            // one 128 px copy at load: the bar then scales a small bitmap every frame instead of the 1080 px one
+            let mut small: *mut GpBitmap = null_mut();
+            if !bmp.is_null() && GdipCreateBitmapFromScan0(128, 128, 0, 0x000E_200B /* 32bpp PARGB */, null(), &mut small) == 0 {
+                let mut sg: *mut GpGraphics = null_mut();
+                if GdipGetImageGraphicsContext(small, &mut sg) == 0 {
+                    GdipSetInterpolationMode(sg, InterpolationModeHighQualityBicubic);
+                    GdipSetPixelOffsetMode(sg, PixelOffsetModeHighQuality);
+                    GdipDrawImageRectI(sg, bmp as *mut GpImage, 0, 0, 128, 128);
+                    GdipDeleteGraphics(sg);
+                    GdipDisposeImage(bmp as *mut GpImage);
+                    bmp = small;
+                }
+            }
+            c.set((stream, bmp, true));
+        }
+        bmp
+    });
+    if bmp.is_null() {
+        return;
+    }
+    let mut g: *mut GpGraphics = null_mut();
+    if GdipCreateFromHDC(dc, &mut g) != 0 || g.is_null() {
+        return;
+    }
+    GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
+    GdipSetPixelOffsetMode(g, PixelOffsetModeHighQuality);
+    GdipSetInterpolationMode(g, InterpolationModeHighQualityBicubic);
+    let (mut iw, mut ih) = (0u32, 0u32);
+    GdipGetImageWidth(bmp as *mut GpImage, &mut iw);
+    GdipGetImageHeight(bmp as *mut GpImage, &mut ih);
+    let mut attr: *mut GpImageAttributes = null_mut();
+    GdipCreateImageAttributes(&mut attr);
+    if !attr.is_null() {
+        let mut cm: ColorMatrix = zeroed();
+        cm.m[0] = 1.0;
+        cm.m[6] = 1.0;
+        cm.m[12] = 1.0;
+        cm.m[18] = a.clamp(0.0, 1.0); // the alpha row: the logo's own alpha, scaled
+        cm.m[24] = 1.0;
+        GdipSetImageAttributesColorMatrix(attr, ColorAdjustTypeDefault, 1, &cm, null(), ColorMatrixFlagsDefault);
+    }
+    GdipDrawImageRectRectI(g, bmp as *mut GpImage, r.left, r.top, w, h, 0, 0, iw as i32, ih as i32, UnitPixel, attr, 0, null_mut());
+    if !attr.is_null() {
+        GdipDisposeImageAttributes(attr);
+    }
     GdipDeleteGraphics(g);
 }
 
@@ -225,13 +291,9 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), sc(8));
             }
             if i == 0 {
-                let t = ((icon_sc(8) as f32) * (1.0 + 0.12 * th) * (1.0 - 0.2 * tp)) as i32;
-                let g = sc(1).max(1);
-                let tint = [mix(pal().accent, pal().text, 0.35), mix(pal().accent, pal().text, 0.15), mix(pal().accent, pal().text, 0.15), pal().accent];
-                for (k, (dx, dy)) in [(-1, -1), (0, -1), (-1, 0), (0, 0)].into_iter().enumerate() {
-                    let (px, py) = (cx + if dx < 0 { -t - g } else { g }, mid + if dy < 0 { -t - g } else { g });
-                    fill(dc, RECT { left: px, top: py, right: px + t, bottom: py + t }, tint[k], sc(3));
-                }
+                // Start: the supplied Windows 11 logo itself (assets/start.png), growing on hover and squeezing on click
+                let t = ((icon_sc(8) * 2 + sc(1).max(1)) as f32 * (1.0 + 0.12 * th) * (1.0 - 0.2 * tp)) as i32;
+                start_logo(dc, RECT { left: cx - t / 2, top: mid - t / 2, right: cx - t / 2 + t, bottom: mid - t / 2 + t }, 1.0);
                 continue;
             }
             let ic = match b.pin {
@@ -565,14 +627,10 @@ pub(super) unsafe fn paint(hwnd: HWND) {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), sc(8));
             }
             if i == 0 {
-                // Windows logo in four tiles, lit from the top left; grows a little on hover, squeezes on click
-                let t = ((icon_sc(8) as f32) * (1.0 + 0.12 * th) * (1.0 - 0.2 * tp)) as i32;
-                let (g, cx) = (sc(1).max(1), (r.left + r.right) / 2);
-                let tint = [mix(pal().accent, pal().text, 0.35), mix(pal().accent, pal().text, 0.15), mix(pal().accent, pal().text, 0.15), pal().accent];
-                for (k, (dx, dy)) in [(-1, -1), (0, -1), (-1, 0), (0, 0)].into_iter().enumerate() {
-                    let (px, py) = (cx + if dx < 0 { -t - g } else { g }, mid + if dy < 0 { -t - g } else { g });
-                    fill(dc, RECT { left: px, top: py, right: px + t, bottom: py + t }, tint[k], sc(3));
-                }
+                // Start: the supplied Windows 11 logo itself (assets/start.png), growing on hover and squeezing on click
+                let t = ((icon_sc(8) * 2 + sc(1).max(1)) as f32 * (1.0 + 0.12 * th) * (1.0 - 0.2 * tp)) as i32;
+                let cx = (r.left + r.right) / 2;
+                start_logo(dc, RECT { left: cx - t / 2, top: mid - t / 2, right: cx - t / 2 + t, bottom: mid - t / 2 + t }, 1.0);
                 continue;
             }
             let ic = match b.pin {
